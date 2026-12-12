@@ -1,0 +1,176 @@
+{
+"models": {
+    "mode": "merge",
+    "providers": {
+      "strata": {
+        "baseUrl": "http://192.168.8.52:8085/v1",
+        "apiKey": "strata-local",
+        "api": "openai-completions",
+        "models": [
+          {
+            "id": "qwen4-35b-a3b-ud-q4_k_xl",
+            "name": "qwen4-35b-a3b-ud-q4_k_xl (Strata)",
+            "contextWindow": 131072,
+            "contextTokens": 92768,
+            "maxTokens": 16384,
+            "reasoning": true,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            }
+          }
+        ]
+      }
+    }
+  },
+  "agents": {
+    "defaults": {
+      "workspace": "/opt/openclaw/workspace",
+      "compaction": {
+        "enabled": true,
+        "notifyUser": true,
+        "keepRecentTokens": 4000
+      },
+      "models": {
+        "strata/qwen4-35b-a3b-ud-q4_k_xl": {}
+      },
+      "model": {
+        "primary": "strata/qwen4-35b-a3b-ud-q4_k_xl"
+      },
+      "heartbeat": {
+        "target": "none",
+        "every": "12h"
+      }
+    },
+    "entries": {
+      "main": {
+        "name": "main",
+        "workspace": "/opt/openclaw/workspace",
+        "agentDir": "/opt/openclaw/agent-workspace",
+        "identity": {
+          "name": "main"
+        },
+        "models": {
+          "strata/qwen4-35b-a3b-ud-q4_k_xl": {}
+        },
+        "tools": {
+          "deny": [
+            "gateway"
+          ],
+          "profile": "minimal",
+          "alsoAllow": [
+            "apply_patch",
+            "edit",
+            "ls",
+            "write",
+            "read",
+            "exec",
+            "process",
+            "web_search",
+            "web_fetch",
+            "memory_search",
+            "memory_get",
+            "message",
+            "ask_user",
+            "create_goal",
+            "get_goal",
+            "update_goal",
+            "skill_workshop",
+            "view_image",
+            "intent"
+          ]
+        }
+      }
+    }
+  },
+  "plugins": {
+    "entries": {
+      "discord": {
+        "enabled": true
+      },
+      "brave": {
+        "enabled": true,
+        "config": {
+          "webSearch": {
+            "apiKey": "ADDKEYHERE"
+          }
+        }
+      }
+    }
+  },
+  "telemetry": {
+    "enabled": false,
+    "consentedAt": "2026-09-27T19:53:24.060Z"
+  },
+  "gateway": {
+    "mode": "local",
+    "auth": {
+      "mode": "token",
+      "token": "ADDTOKENHERE"
+    },
+    "port": 18789,
+    "bind": "lan",
+    "tailscale": {
+      "mode": "off"
+    }
+  },
+    "discord": {
+    "dmPolicy": "allowlist",
+    "allowFrom": ["1260541249631555605"]
+  },
+  "tools": {
+    "profile": "full",
+    "web": {
+      "search": {
+        "openaiCodex": {},
+        "provider": "brave",
+        "enabled": true
+      },
+      "fetch": {
+        "enabled": true
+      }
+    }
+  },
+  "channels": {
+    "discord": {
+      "enabled": true,
+      "token": "ADDTOKENHERE",
+      "groupPolicy": "allowlist"
+    }
+  },
+  "hooks": {
+    "internal": {
+      "entries": {
+        "session-memory": {
+          "enabled": true
+        }
+      }
+    }
+  },
+  "memory": {
+    "search": {
+      "provider": "openai-compatible",
+      "model": "Qwen3-Embedding-4B",
+      "remote": {
+        "baseUrl": "http://192.168.8.22:8003/v1",
+        "apiKey": "kobold-no-auth-required"
+      },
+      "fallback": "none",
+      "sources": [
+        "memory"
+      ]
+    }
+  },
+  "skills": {
+    "workshop": {
+      "autonomous": {
+        "mode": "off"
+      }
+    }
+  }
+}

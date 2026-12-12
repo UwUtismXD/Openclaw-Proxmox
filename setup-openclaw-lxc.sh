@@ -39,6 +39,61 @@ read -rp "Container password: " -s CT_PASSWORD
 echo
 [[ -n "$CT_PASSWORD" ]] || fatal "Password cannot be empty."
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+CONFIG_FILE="${OPENCLAW_CONFIG_FILE:-${SCRIPT_DIR}/openclaw.json}"
+CONFIG_SOURCE_TMP=""
+CONFIG_TMP=""
+trap 'rm -f "${CONFIG_TMP:-}" "${CONFIG_SOURCE_TMP:-}"' EXIT
+if [[ ! -f "$CONFIG_FILE" ]]; then
+    CONFIG_SOURCE_TMP=$(mktemp)
+    CONFIG_URL="https://raw.githubusercontent.com/UwUtismXD/Openclaw-Proxmox/main/openclaw.json"
+    info "Downloading OpenClaw config from the repository..."
+    curl -fsSL "$CONFIG_URL" -o "$CONFIG_SOURCE_TMP" || fatal "Could not download openclaw.json from $CONFIG_URL."
+    CONFIG_FILE="$CONFIG_SOURCE_TMP"
+fi
+
+read -rsp "Discord bot token: " DISCORD_TOKEN
+echo
+[[ -n "$DISCORD_TOKEN" ]] || fatal "Discord bot token cannot be empty."
+
+read -rsp "Brave Search API key: " BRAVE_API_KEY
+echo
+[[ -n "$BRAVE_API_KEY" ]] || fatal "Brave Search API key cannot be empty."
+
+AUTH_TOKEN=$(openssl rand -hex 16)
+CONFIG_TMP=$(mktemp)
+OPENCLAW_DISCORD_TOKEN="$DISCORD_TOKEN" OPENCLAW_BRAVE_API_KEY="$BRAVE_API_KEY" OPENCLAW_GATEWAY_TOKEN="$AUTH_TOKEN" \
+python3 - "$CONFIG_FILE" "$CONFIG_TMP" <<'PY'
+import json
+import os
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    config = json.load(source)
+if not isinstance(config, dict) or not isinstance(config.get("models", {}).get("providers"), dict):
+    raise SystemExit("openclaw.json must define models.providers")
+
+config.setdefault("gateway", {}).setdefault("auth", {})["token"] = os.environ["OPENCLAW_GATEWAY_TOKEN"]
+config["gateway"]["mode"] = "local"
+config["gateway"]["bind"] = "lan"
+config["gateway"].setdefault("controlUi", {})["dangerouslyAllowHostHeaderOriginFallback"] = True
+
+discord = config.setdefault("channels", {}).setdefault("discord", {})
+discord["enabled"] = True
+discord["token"] = os.environ["OPENCLAW_DISCORD_TOKEN"]
+
+plugins = config.setdefault("plugins", {}).setdefault("entries", {})
+plugins.setdefault("discord", {})["enabled"] = True
+brave = plugins.setdefault("brave", {})
+brave["enabled"] = True
+brave.setdefault("config", {}).setdefault("webSearch", {})["apiKey"] = os.environ["OPENCLAW_BRAVE_API_KEY"]
+
+with open(sys.argv[2], "w", encoding="utf-8") as destination:
+    json.dump(config, destination, indent=2)
+    destination.write("\n")
+PY
+unset DISCORD_TOKEN BRAVE_API_KEY
+
 read -rp "Disk size in GB [32]: " DISK_SIZE
 DISK_SIZE="${DISK_SIZE:-32}"
 
@@ -224,15 +279,10 @@ ok "Google Chrome installed."
 
 # ─── Configure OpenClaw ──────────────────────────────────────────────────────
 info "Configuring OpenClaw..."
-AUTH_TOKEN=$(openssl rand -hex 16)
-
-ct_exec "
-    openclaw config set gateway.mode local
-    openclaw config set gateway.bind lan
-    openclaw config set gateway.controlUi.dangerouslyAllowHostHeaderOriginFallback true
-    openclaw config set gateway.auth.token '${AUTH_TOKEN}'
-"
-ok "OpenClaw configured (token: $AUTH_TOKEN)."
+ct_exec "mkdir -p /root/.openclaw"
+pct push "$VMID" "$CONFIG_TMP" /root/.openclaw/openclaw.json
+ct_exec "chmod 600 /root/.openclaw/openclaw.json"
+ok "OpenClaw config imported and credentials configured."
 
 info "Installing OpenClaw browser extension..."
 ct_exec "openclaw browser extension install 2>&1 | tail -5 || true"

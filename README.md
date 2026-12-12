@@ -15,30 +15,22 @@ Deploy your own **[OpenClaw](https://openclaw.ai/) AI assistant** on any Proxmox
 
 ## Quick Start
 
-SSH into your Proxmox host and run:
+SSH into your Proxmox host and run the installer from your repository. It reads `openclaw.json` beside the script; when run from the one-line command, it downloads that file from your repository. It asks for your Discord bot token and Brave Search API key, then imports the config with a newly generated gateway token.
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/adadrag/Openclaw-Proxmox/main/setup-openclaw-lxc.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/UwUtismXD/Openclaw-Proxmox/main/setup-openclaw-lxc.sh)
 ```
 
-That's it. The script will ask for a password, pick sensible defaults for everything else, and print your connection URLs when done.
+Or clone the repository first:
 
-### Alternative install methods
-
-**Download first, then run:**
 ```bash
-wget -O setup-openclaw-lxc.sh https://raw.githubusercontent.com/adadrag/Openclaw-Proxmox/main/setup-openclaw-lxc.sh
-chmod +x setup-openclaw-lxc.sh
-./setup-openclaw-lxc.sh
-```
-
-**Clone the repo:**
-```bash
-git clone https://github.com/adadrag/Openclaw-Proxmox.git
+git clone https://github.com/UwUtismXD/Openclaw-Proxmox.git
 cd Openclaw-Proxmox
 chmod +x setup-openclaw-lxc.sh
 ./setup-openclaw-lxc.sh
 ```
+
+The script also asks for a container password. It picks sensible defaults for the remaining settings and prints your connection URLs when done. If your config is elsewhere, set `OPENCLAW_CONFIG_FILE` to its path before running the script.
 
 ## What you get
 
@@ -69,17 +61,19 @@ Once you open the remote desktop via noVNC, you'll find two shortcuts ready to g
 
 ## Configuration
 
-The script prompts you interactively (all optional except password):
+The script prompts you interactively for:
 
 | Option | Default | Description |
 |--------|---------|-------------|
 | Password | *(required)* | Container root password (also used for VNC) |
+| Discord bot token | *(required)* | Configures the Discord channel |
+| Brave Search API key | *(required)* | Configures web search |
 | Disk size | 32 GB | Container root filesystem size |
 | Memory | 4096 MB | RAM allocation |
 | CPU cores | 4 | Number of CPU cores |
 | VNC resolution | 1920x1080 | Remote desktop resolution |
 
-Everything else is auto-detected — VMID, storage, networking (DHCP).
+Everything else is auto-detected — VMID, storage, networking (DHCP). The gateway token is generated during setup and written into the imported config.
 
 ## What the script installs
 

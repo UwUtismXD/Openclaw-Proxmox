@@ -11,12 +11,12 @@ OpenClaw on Proxmox is a single-script deployment tool (`setup-openclaw-lxc.sh`)
 The entire project is one ~460-line Bash script with this flow:
 
 1. **Pre-flight** — Verify Proxmox CLI tools (`pct`, `pvesh`, `pveam`) and root access
-2. **User prompts** — Collect container password, disk/memory/CPU/resolution settings
+2. **User prompts** — Collect container password, Discord bot token, Brave Search API key, and disk/memory/CPU/resolution settings
 3. **Auto-detection** — Find next VMID and storage backends via `pvesh` JSON + Python parsing
 4. **Template management** — Download Debian 13 template if missing
 5. **Container creation** — Privileged LXC, DHCP networking
 6. **Package installation** — Node.js 22, Homebrew (as non-root `brewuser`), OpenClaw (npm global), LXQt, TigerVNC, noVNC, Google Chrome, OpenClaw browser extension
-7. **Configuration** — OpenClaw gateway settings, VNC password/xstartup, noVNC auto-scaling patch, Chrome as default browser
+7. **Configuration** — Import `openclaw.json` (from beside the script or the repository), inject Discord/Brave credentials and a generated gateway token, configure VNC password/xstartup, apply the noVNC auto-scaling patch, and set Chrome as the default browser
 8. **Desktop integration** — Desktop shortcuts for onboarding wizard and dashboard
 9. **Systemd services** — Three auto-starting services: `openclaw-gateway` (port 18789), `vncserver` (:1/5901), `novnc` (port 6080)
 10. **Verification** — Check all services are active, print connection info
@@ -31,6 +31,7 @@ Key helper: `ct_exec()` wraps `pct exec $VMID -- bash -c` for all in-container c
 - Colorized output via `info()`, `ok()`, `warn()`, `err()`, `fatal()` helper functions
 - Homebrew is installed under a dedicated `brewuser` account (non-root requirement) with a symlink at `/usr/local/bin/brew` for root access
 - The noVNC auto-scaling patch modifies `/usr/share/novnc/app/ui.js` in-place via `sed`
+- `openclaw.json` defines the model providers and agent settings; setup injects the prompted Discord and Brave credentials and the generated gateway token before pushing it into the container
 - Auth token is generated with `openssl rand -hex 16`
 
 ## Testing Changes
