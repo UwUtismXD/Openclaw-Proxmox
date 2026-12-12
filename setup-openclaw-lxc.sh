@@ -123,14 +123,27 @@ echo
 
 # ─── Auto-detect next VMID ───────────────────────────────────────────────────
 info "Detecting next available VMID..."
-VMID=$(pvesh get /cluster/resources --type vm --output-format json 2>/dev/null \
-  | python3 -c '
+VM_RESOURCES_JSON=$(pvesh get /cluster/resources --type vm --output-format json 2>/dev/null) \
+    || fatal "Could not retrieve the Proxmox VM/CT list."
+VM_IDS=$(python3 -c '
 import json, sys
 data = json.load(sys.stdin)
 ids = [r["vmid"] for r in data if "vmid" in r]
+print(" ".join(str(i) for i in ids))
+' <<< "$VM_RESOURCES_JSON") || fatal "Could not parse the Proxmox VM/CT list."
+VMID_DEFAULT=$(python3 -c '
+import json, sys
+data = json.loads(sys.argv[1])
+ids = [r["vmid"] for r in data if "vmid" in r]
 print(max(ids) + 1 if ids else 100)
-' 2>/dev/null || echo 100)
-ok "Will use VMID: $VMID"
+' "$VM_RESOURCES_JSON") || fatal "Could not select a default container ID."
+read -rp "Container ID [$VMID_DEFAULT]: " VMID
+VMID="${VMID:-$VMID_DEFAULT}"
+[[ "$VMID" =~ ^[0-9]{1,9}$ ]] || fatal "Container ID must be a number between 100 and 999999999."
+VMID=$((10#$VMID))
+((VMID >= 100 && VMID <= 999999999)) || fatal "Container ID must be between 100 and 999999999."
+[[ " $VM_IDS " != *" $VMID "* ]] || fatal "Container ID $VMID is already in use. Choose another ID."
+ok "Using VMID: $VMID"
 
 # ─── Auto-detect storage ─────────────────────────────────────────────────────
 info "Detecting storage..."
@@ -147,23 +160,42 @@ for s in stores:
         break
 ' 2>/dev/null || echo "local")
 
-# Find rootdir storage (prefer local-lvm, then any with rootdir)
-ROOT_STORAGE=$(pvesh get /storage --output-format json 2>/dev/null \
-  | python3 -c '
+# Find storage backends with rootdir content (required for an LXC root disk)
+STORAGE_JSON=$(pvesh get /storage --output-format json 2>/dev/null) \
+    || fatal "Could not retrieve Proxmox storage configuration."
+ROOT_STORAGES=$(python3 -c '
 import json, sys
-stores = json.load(sys.stdin)
-candidates = []
-for s in stores:
-    content = s.get("content", "")
-    if "rootdir" in content or "images" in content:
-        candidates.append(s["storage"])
-if "local-lvm" in candidates:
-    print("local-lvm")
-elif candidates:
-    print(candidates[0])
-else:
-    print("local-lvm")
-' 2>/dev/null || echo "local-lvm")
+stores = json.loads(sys.argv[1])
+candidates = [s["storage"] for s in stores if "rootdir" in s.get("content", "").split(",")]
+print(" ".join(candidates))
+' "$STORAGE_JSON") || fatal "Could not parse Proxmox storage configuration."
+[[ -n "$ROOT_STORAGES" ]] || fatal "No configured storage supports LXC root disks (rootdir content)."
+if [[ " $ROOT_STORAGES " == *" local-lvm "* ]]; then
+    ROOT_STORAGE_DEFAULT="local-lvm"
+else
+    ROOT_STORAGE_DEFAULT="${ROOT_STORAGES%% *}"
+fi
+read -rp "Storage for the container disk [$ROOT_STORAGE_DEFAULT] (choices: $ROOT_STORAGES): " ROOT_STORAGE
+ROOT_STORAGE="${ROOT_STORAGE:-$ROOT_STORAGE_DEFAULT}"
+[[ " $ROOT_STORAGES " == *" $ROOT_STORAGE "* ]] || fatal "Storage '$ROOT_STORAGE' does not support LXC root disks. Choose one of: $ROOT_STORAGES"
+
+read -rp "Static IPv4 address/CIDR (blank for DHCP): " CT_STATIC_CIDR
+CT_GATEWAY=""
+NET0="name=eth0,bridge=vmbr0,ip=dhcp"
+if [[ -n "$CT_STATIC_CIDR" ]]; then
+    read -rp "IPv4 gateway: " CT_GATEWAY
+    [[ -n "$CT_GATEWAY" ]] || fatal "An IPv4 gateway is required when using a static IP."
+    python3 - "$CT_STATIC_CIDR" "$CT_GATEWAY" <<'PY' || fatal "Invalid static IP or gateway. Use an IPv4 CIDR address and a gateway on the same subnet."
+import ipaddress
+import sys
+
+interface = ipaddress.ip_interface(sys.argv[1])
+gateway = ipaddress.ip_address(sys.argv[2])
+if interface.version != 4 or gateway.version != 4 or gateway not in interface.network:
+    raise SystemExit(1)
+PY
+    NET0="name=eth0,bridge=vmbr0,ip=${CT_STATIC_CIDR},gw=${CT_GATEWAY}"
+fi
 
 ok "Template storage: $TMPL_STORAGE"
 ok "Rootfs storage:   $ROOT_STORAGE"
@@ -194,7 +226,7 @@ pct create "$VMID" "${TMPL_STORAGE}:vztmpl/${TEMPLATE}" \
     --rootfs "${ROOT_STORAGE}:${DISK_SIZE}" \
     --memory "$MEMORY" \
     --cores "$CORES" \
-    --net0 name=eth0,bridge=vmbr0,ip=dhcp \
+    --net0 "$NET0" \
     --unprivileged 0 \
     --start 0
 ok "Container $VMID created."
@@ -212,17 +244,21 @@ ct_exec() {
 }
 
 # ─── Wait for network ────────────────────────────────────────────────────────
-info "Waiting for DHCP lease (up to 30s)..."
 CT_IP=""
-for i in $(seq 1 30); do
-    CT_IP=$(ct_exec "hostname -I 2>/dev/null" | awk '{print $1}' || true)
-    if [[ -n "$CT_IP" && "$CT_IP" != "127.0.0.1" ]]; then
-        break
-    fi
-    CT_IP=""
-    sleep 1
-done
-[[ -n "$CT_IP" ]] || warn "Could not detect container IP — continuing anyway."
+if [[ -n "$CT_STATIC_CIDR" ]]; then
+    CT_IP="${CT_STATIC_CIDR%%/*}"
+else
+    info "Waiting for DHCP lease (up to 30s)..."
+    for i in $(seq 1 30); do
+        CT_IP=$(ct_exec "hostname -I 2>/dev/null" | awk '{print $1}' || true)
+        if [[ -n "$CT_IP" && "$CT_IP" != "127.0.0.1" ]]; then
+            break
+        fi
+        CT_IP=""
+        sleep 1
+    done
+    [[ -n "$CT_IP" ]] || warn "Could not detect container IP — continuing anyway."
+fi
 ok "Container IP: ${CT_IP:-unknown}"
 
 # ─── Install packages inside the container ────────────────────────────────────
@@ -540,8 +576,10 @@ for svc in openclaw-gateway vncserver novnc; do
     fi
 done
 
-# Re-detect IP in case it changed
-CT_IP=$(ct_exec "hostname -I 2>/dev/null" | awk '{print $1}' || echo "unknown")
+# Re-detect a DHCP address in case it changed
+if [[ -z "$CT_STATIC_CIDR" ]]; then
+    CT_IP=$(ct_exec "hostname -I 2>/dev/null" | awk '{print $1}' || echo "unknown")
+fi
 
 # ─── Print connection info ────────────────────────────────────────────────────
 echo

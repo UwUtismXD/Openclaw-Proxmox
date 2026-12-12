@@ -69,12 +69,15 @@ The script prompts you interactively for:
 | Discord bot token | *(required)* | Configures the Discord channel |
 | Brave Search API key | *(required)* | Configures web search |
 | Apt-Cacher NG host[:port] | *(optional)* | Routes APT HTTP repository requests through an existing cache; blank disables it |
+| Container ID | Next available ID | Choose a different unused ID if desired |
+| Root disk storage | Auto-detected | Choose from storage backends that support LXC root disks |
+| Static IPv4/CIDR | *(blank = DHCP)* | Set a static address; the installer then asks for its gateway |
 | Disk size | 32 GB | Container root filesystem size |
 | Memory | 4096 MB | RAM allocation |
 | CPU cores | 4 | Number of CPU cores |
 | VNC resolution | 1920x1080 | Remote desktop resolution |
 
-Everything else is auto-detected — VMID, storage, networking (DHCP). The gateway token is generated during setup and written into the imported config.
+The installer suggests an available container ID and root disk storage, and lets you choose alternatives. Networking defaults to DHCP; for a static IPv4 address, enter it in CIDR form (for example, `192.168.1.50/24`) and provide a gateway on the same subnet. The gateway token is generated during setup and written into the imported config.
 
 For Apt-Cacher NG, enter its hostname or IP address; the installer uses port `3142` unless you specify another port. The setting applies to APT inside the new container. HTTPS APT repositories and direct downloads (such as Node.js and Chrome installers) continue to connect directly.
 
