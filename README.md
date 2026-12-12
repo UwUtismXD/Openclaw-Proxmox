@@ -70,6 +70,7 @@ The script prompts you interactively for:
 | Brave Search API key | *(required)* | Configures web search |
 | Apt-Cacher NG host[:port] | *(optional)* | Routes APT HTTP repository requests through an existing cache; blank disables it |
 | Container ID | Next available ID | Choose a different unused ID if desired |
+| Container name | `openclaw-agentname` | Sets the LXC hostname |
 | Root disk storage | Auto-detected | Choose from storage backends that support LXC root disks |
 | Static IPv4/CIDR | *(blank = DHCP)* | Set a static address; the installer then asks for its gateway |
 | Disk size | 32 GB | Container root filesystem size |

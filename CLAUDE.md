@@ -11,7 +11,7 @@ OpenClaw on Proxmox is a single-script deployment tool (`setup-openclaw-lxc.sh`)
 The entire project is one ~460-line Bash script with this flow:
 
 1. **Pre-flight** — Verify Proxmox CLI tools (`pct`, `pvesh`, `pveam`) and root access
-2. **User prompts** — Collect container password, Discord bot token, Brave Search API key, optional Apt-Cacher NG host/port, and disk/memory/CPU/resolution settings; allow choosing VMID, root disk storage, and DHCP or static IPv4 networking
+2. **User prompts** — Collect container password, Discord bot token, Brave Search API key, optional Apt-Cacher NG host/port, container name, and disk/memory/CPU/resolution settings; allow choosing VMID, root disk storage, and DHCP or static IPv4 networking
 3. **Auto-detection** — Find a free default VMID and eligible storage backends via `pvesh` JSON + Python parsing
 4. **Template management** — Download Debian 13 template if missing
 5. **Container creation** — Privileged LXC using the selected VMID, root disk storage, and network configuration

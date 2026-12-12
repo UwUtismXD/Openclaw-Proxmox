@@ -145,6 +145,10 @@ VMID=$((10#$VMID))
 [[ " $VM_IDS " != *" $VMID "* ]] || fatal "Container ID $VMID is already in use. Choose another ID."
 ok "Using VMID: $VMID"
 
+read -rp "Container name/hostname [openclaw-agentname]: " CT_HOSTNAME
+CT_HOSTNAME="${CT_HOSTNAME:-openclaw-agentname}"
+[[ "$CT_HOSTNAME" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || fatal "Container name must be 1-63 letters, numbers, or hyphens, and start and end with a letter or number."
+
 # ─── Auto-detect storage ─────────────────────────────────────────────────────
 info "Detecting storage..."
 
@@ -221,7 +225,7 @@ fi
 # ─── Create the LXC container ────────────────────────────────────────────────
 info "Creating LXC container $VMID..."
 pct create "$VMID" "${TMPL_STORAGE}:vztmpl/${TEMPLATE}" \
-    --hostname openclaw \
+    --hostname "$CT_HOSTNAME" \
     --password "$CT_PASSWORD" \
     --rootfs "${ROOT_STORAGE}:${DISK_SIZE}" \
     --memory "$MEMORY" \
