@@ -21,7 +21,7 @@ The entire project is one ~460-line Bash script with this flow:
 9. **Systemd services** — Three auto-starting services: `openclaw-gateway` (port 18789), `vncserver` (:1/5901), `novnc` (port 6080)
 10. **Verification** — Check all services are active, print connection info
 
-Key helper: `ct_exec()` wraps `pct exec $VMID -- bash -c` for all in-container commands.
+Key helper: `ct_exec()` wraps `pct exec $VMID -- bash -euo pipefail -c` for all in-container commands so failed installs stop the script instead of printing false success messages.
 
 ## Development Notes
 
@@ -29,7 +29,7 @@ Key helper: `ct_exec()` wraps `pct exec $VMID -- bash -c` for all in-container c
 - Uses `set -euo pipefail` for strict error handling
 - All in-container operations use heredoc-embedded config files (systemd units, desktop files, wrapper scripts)
 - Colorized output via `info()`, `ok()`, `warn()`, `err()`, `fatal()` helper functions
-- Homebrew is installed under a dedicated `brewuser` account (non-root requirement) with a symlink at `/usr/local/bin/brew` for root access
+- Homebrew is installed under a dedicated `brewuser` account (non-root requirement); `/home/linuxbrew` is created and owned by that user, with a symlink at `/usr/local/bin/brew` for root access
 - The noVNC auto-scaling patch modifies `/usr/share/novnc/app/ui.js` in-place via `sed`
 - `openclaw.json` defines the model providers and agent settings; setup injects the prompted Discord and Brave credentials and the generated gateway token before pushing it into the container
 - Auth token is generated with `openssl rand -hex 16`

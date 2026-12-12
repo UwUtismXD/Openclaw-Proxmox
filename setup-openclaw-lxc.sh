@@ -244,7 +244,7 @@ sleep 3
 
 # Helper: run a command inside the container
 ct_exec() {
-    pct exec "$VMID" -- bash -c "$1"
+    pct exec "$VMID" -- bash -euo pipefail -c "$1"
 }
 
 # ─── Wait for network ────────────────────────────────────────────────────────
@@ -275,14 +275,15 @@ ct_exec "
     fi
 
     # Fix locale warnings
-    apt-get update && apt-get install -y locales 2>&1 | grep -v 'Failed to write'
+    apt-get update
+    apt-get install -y locales 2>&1 | sed '/Failed to write/d'
     sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen
     locale-gen en_US.UTF-8 >/dev/null 2>&1
     update-locale LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
     export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 
-    apt-get upgrade -y 2>&1 | grep -v 'Failed to write'
-    apt-get install -y curl ca-certificates gnupg git 2>&1 | grep -v 'Failed to write'
+    apt-get upgrade -y 2>&1 | sed '/Failed to write/d'
+    apt-get install -y curl ca-certificates gnupg git 2>&1 | sed '/Failed to write/d'
 "
 ok "Prerequisites installed."
 
@@ -290,21 +291,27 @@ info "Installing Node.js 22..."
 ct_exec "
     export DEBIAN_FRONTEND=noninteractive
     curl -fsSL https://deb.nodesource.com/setup_22.x | bash - 2>&1 | tail -3
-    apt-get install -y nodejs 2>&1 | grep -v 'Failed to write'
+    apt-get install -y nodejs 2>&1 | sed '/Failed to write/d'
+    command -v node >/dev/null
+    command -v npm >/dev/null
 "
 ok "Node.js installed."
 
 info "Installing Homebrew (required for OpenClaw skills)..."
 ct_exec "
     export DEBIAN_FRONTEND=noninteractive
-    apt-get install -y build-essential procps file 2>&1 | grep -v -E 'Failed to write|Permission denied'
+    apt-get install -y build-essential procps file sudo 2>&1 | sed -E '/Failed to write|Permission denied/d'
 
     # Homebrew must be installed as a non-root user
     useradd -m -s /bin/bash brewuser 2>/dev/null || true
+    mkdir -p /etc/sudoers.d /home/linuxbrew
+    chown brewuser:brewuser /home/linuxbrew
     echo 'brewuser ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/brewuser
+    chmod 440 /etc/sudoers.d/brewuser
 
     # Install Homebrew as brewuser
     su - brewuser -c 'NONINTERACTIVE=1 /bin/bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"' 2>&1 | tail -5
+    [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]
 
     # Make brew available system-wide for root
     echo '[ -x /home/linuxbrew/.linuxbrew/bin/brew ] && eval \"\$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)\"' >> /root/.bashrc
@@ -314,6 +321,7 @@ ok "Homebrew installed."
 
 info "Installing OpenClaw..."
 ct_exec "npm install -g openclaw@latest 2>&1 | tail -5"
+ct_exec "command -v openclaw >/dev/null"
 ok "OpenClaw installed."
 
 info "Installing LXQt, TigerVNC, noVNC (this takes a few minutes)..."
@@ -321,7 +329,7 @@ ct_exec "
     export DEBIAN_FRONTEND=noninteractive
     export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
     apt-get install -y lxqt openbox lxterminal tigervnc-standalone-server novnc websockify dbus-x11 fonts-noto-color-emoji 2>&1 \
-        | grep -v -E 'Failed to write|Failed to send reload|Permission denied|Cannot set LC_'
+        | sed -E '/Failed to write|Failed to send reload|Permission denied|Cannot set LC_/d'
 "
 ok "Desktop environment installed."
 
@@ -329,7 +337,7 @@ info "Installing Google Chrome..."
 ct_exec "
     export DEBIAN_FRONTEND=noninteractive
     curl -fsSL https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -o /tmp/chrome.deb
-    apt-get install -y /tmp/chrome.deb 2>&1 | grep -v -E 'Failed to write|Permission denied'
+    apt-get install -y /tmp/chrome.deb 2>&1 | sed -E '/Failed to write|Permission denied/d'
     rm -f /tmp/chrome.deb
 "
 ok "Google Chrome installed."
