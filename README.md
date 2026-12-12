@@ -68,12 +68,15 @@ The script prompts you interactively for:
 | Password | *(required)* | Container root password (also used for VNC) |
 | Discord bot token | *(required)* | Configures the Discord channel |
 | Brave Search API key | *(required)* | Configures web search |
+| Apt-Cacher NG host[:port] | *(optional)* | Routes APT HTTP repository requests through an existing cache; blank disables it |
 | Disk size | 32 GB | Container root filesystem size |
 | Memory | 4096 MB | RAM allocation |
 | CPU cores | 4 | Number of CPU cores |
 | VNC resolution | 1920x1080 | Remote desktop resolution |
 
 Everything else is auto-detected — VMID, storage, networking (DHCP). The gateway token is generated during setup and written into the imported config.
+
+For Apt-Cacher NG, enter its hostname or IP address; the installer uses port `3142` unless you specify another port. The setting applies to APT inside the new container. HTTPS APT repositories and direct downloads (such as Node.js and Chrome installers) continue to connect directly.
 
 ## What the script installs
 

@@ -60,6 +60,19 @@ read -rsp "Brave Search API key: " BRAVE_API_KEY
 echo
 [[ -n "$BRAVE_API_KEY" ]] || fatal "Brave Search API key cannot be empty."
 
+read -rp "Apt-Cacher NG host[:port] (blank to skip) [port 3142]: " APT_PROXY_HOST
+APT_PROXY_URL=""
+if [[ -n "$APT_PROXY_HOST" ]]; then
+    [[ "$APT_PROXY_HOST" =~ ^[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]] || fatal "Enter a hostname or IPv4 address, optionally followed by :port."
+    if [[ "$APT_PROXY_HOST" == *:* ]]; then
+        APT_PROXY_PORT="${APT_PROXY_HOST##*:}"
+        ((10#$APT_PROXY_PORT >= 1 && 10#$APT_PROXY_PORT <= 65535)) || fatal "Apt-Cacher NG port must be between 1 and 65535."
+        APT_PROXY_URL="http://${APT_PROXY_HOST}/"
+    else
+        APT_PROXY_URL="http://${APT_PROXY_HOST}:3142/"
+    fi
+fi
+
 AUTH_TOKEN=$(openssl rand -hex 16)
 CONFIG_TMP=$(mktemp)
 OPENCLAW_DISCORD_TOKEN="$DISCORD_TOKEN" OPENCLAW_BRAVE_API_KEY="$BRAVE_API_KEY" OPENCLAW_GATEWAY_TOKEN="$AUTH_TOKEN" \
@@ -216,6 +229,10 @@ ok "Container IP: ${CT_IP:-unknown}"
 info "Updating packages and installing prerequisites..."
 ct_exec "
     export DEBIAN_FRONTEND=noninteractive
+
+    if [[ -n '${APT_PROXY_URL}' ]]; then
+        printf 'Acquire::http::Proxy \"%s\";\\n' '${APT_PROXY_URL}' > /etc/apt/apt.conf.d/00aptcacherng
+    fi
 
     # Fix locale warnings
     apt-get update && apt-get install -y locales 2>&1 | grep -v 'Failed to write'
